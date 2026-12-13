@@ -1,0 +1,1180 @@
+<!DOCTYPE html>
+<html lang="el">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>🔐 Κρυπτογράφηση Κειμένου</title>
+<style>
+  :root {
+    --bg-0:#1e1e2e; --bg-1:#181825; --bg-2:#313244; --bg-3:#45475a;
+    --fg:#cdd6f4; --fg-dim:#a6adc8; --fg-mute:#6c7086;
+    --blue:#89b4fa; --green:#a6e3a1; --red:#f38ba8;
+    --purple:#cba6f7; --yellow:#f9e2af; --dark:#1e1e2e;
+    --radius:14px;
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{
+    min-height:100vh;
+    background:radial-gradient(ellipse at top,#2a2a3e 0%,#181825 60%,#0f0f19 100%);
+    color:var(--fg);font-family:system-ui,-apple-system,"Segoe UI",sans-serif;
+    padding:24px;display:flex;justify-content:center;
+  }
+  .app{width:100%;max-width:1400px}
+
+  /* Header */
+  header{text-align:center;margin-bottom:20px}
+  header h1{
+    font-size:clamp(1.6rem,3vw,2.4rem);
+    background:linear-gradient(135deg,var(--blue),var(--purple),var(--green));
+    -webkit-background-clip:text;background-clip:text;
+    -webkit-text-fill-color:transparent;
+    font-weight:800;letter-spacing:-0.02em;margin-bottom:6px;
+  }
+  header p{color:var(--fg-dim);font-size:.95rem}
+
+  /* Tabs */
+  .tabs{
+    display:flex;gap:6px;margin-bottom:22px;
+    border-bottom:1px solid rgba(205,214,244,.1);padding-bottom:10px;
+  }
+  .tab{
+    background:transparent;border:none;color:var(--fg-dim);
+    padding:11px 22px;border-radius:10px;cursor:pointer;
+    font-weight:700;font-size:.95rem;font-family:inherit;transition:all .2s;
+    position:relative;
+  }
+  .tab:hover{color:var(--fg);background:rgba(205,214,244,.05)}
+  .tab.active{color:var(--blue);background:rgba(137,180,250,.12)}
+  .tab.active::after{
+    content:'';position:absolute;bottom:-11px;left:12px;right:12px;
+    height:2px;background:var(--blue);border-radius:2px;
+  }
+  .tab-panel{display:none;animation:fadeIn .25s ease}
+  .tab-panel.active{display:block}
+  @keyframes fadeIn{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+
+  /* Workspace */
+  .workspace{
+    display:grid;grid-template-columns:1fr minmax(230px,auto) 1fr;
+    gap:18px;align-items:stretch;
+  }
+  .panel{
+    background:rgba(49,50,68,.55);
+    backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);
+    border:1px solid rgba(205,214,244,.08);
+    border-radius:var(--radius);padding:16px;
+    display:flex;flex-direction:column;min-height:340px;transition:border-color .2s;
+  }
+  .panel:focus-within{border-color:rgba(137,180,250,.4)}
+  .panel-header{
+    display:flex;justify-content:space-between;align-items:center;
+    margin-bottom:10px;gap:8px;
+  }
+  .label{font-weight:700;font-size:.95rem;letter-spacing:.02em}
+  .counter{
+    font-size:.8rem;color:var(--fg-dim);background:rgba(0,0,0,.25);
+    padding:3px 8px;border-radius:6px;font-variant-numeric:tabular-nums;
+  }
+  textarea{
+    flex:1;width:100%;min-height:240px;
+    background:rgba(24,24,37,.85);color:var(--fg);
+    border:none;border-radius:10px;padding:14px;
+    font-family:"JetBrains Mono","Consolas","Menlo",monospace;
+    font-size:14px;line-height:1.6;resize:vertical;outline:none;
+    transition:box-shadow .2s;
+  }
+  textarea:focus{box-shadow:0 0 0 2px rgba(137,180,250,.4)}
+  textarea::placeholder{color:rgba(166,173,200,.45)}
+  #output{color:var(--green)}
+
+  /* Controls */
+  .controls{
+    display:flex;flex-direction:column;justify-content:center;
+    gap:14px;min-width:230px;padding:6px 2px;
+  }
+  .action-block{display:flex;flex-direction:column;gap:6px}
+  .btn{
+    display:flex;align-items:center;justify-content:center;gap:8px;
+    padding:12px 18px;border:none;border-radius:10px;
+    font-family:inherit;font-weight:700;font-size:.92rem;
+    cursor:pointer;color:var(--dark);width:100%;
+    transition:transform .12s,box-shadow .2s,filter .2s;
+  }
+  .btn:hover{transform:translateY(-1px);filter:brightness(1.08)}
+  .btn:active{transform:translateY(0)}
+  .btn:disabled{opacity:.45;cursor:not-allowed;transform:none;filter:none}
+  .btn-encrypt{background:var(--blue);box-shadow:0 4px 16px rgba(137,180,250,.28)}
+  .btn-decrypt{background:var(--green);box-shadow:0 4px 16px rgba(166,227,161,.28)}
+  .btn-swap   {background:var(--purple);box-shadow:0 4px 16px rgba(203,166,247,.28)}
+  .btn-clear  {background:var(--red);box-shadow:0 4px 16px rgba(243,139,168,.28)}
+  .btn-copy   {background:var(--yellow);box-shadow:0 4px 16px rgba(249,226,175,.28);width:auto;padding:10px 18px}
+  .btn-desc{
+    font-size:.73rem;color:var(--fg-dim);line-height:1.45;
+    padding:0 4px;border-left:2px solid rgba(205,214,244,.15);
+    margin-left:4px;padding-left:10px;
+  }
+  .btn-icon{
+    background:rgba(205,214,244,.08);border:1px solid rgba(205,214,244,.12);
+    color:var(--fg);padding:5px 11px;border-radius:8px;font-size:.8rem;
+    cursor:pointer;font-family:inherit;font-weight:600;
+    transition:background .15s;white-space:nowrap;
+  }
+  .btn-icon:hover{background:rgba(205,214,244,.16)}
+
+  /* Mapping table */
+  .mapping-section{
+    margin-top:20px;background:rgba(49,50,68,.4);
+    border:1px solid rgba(205,214,244,.08);
+    border-radius:var(--radius);overflow:hidden;
+  }
+  details summary{
+    padding:14px 20px;cursor:pointer;font-weight:700;
+    font-size:.95rem;user-select:none;list-style:none;transition:background .15s;
+  }
+  details summary::-webkit-details-marker{display:none}
+  details summary:hover{background:rgba(205,214,244,.04)}
+  details[open] summary{border-bottom:1px solid rgba(205,214,244,.08)}
+  .mapping-grid{
+    max-height:340px;overflow-y:auto;padding:16px 20px;
+    display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:16px;
+  }
+  .map-category h4{
+    font-size:.85rem;color:var(--purple);margin-bottom:6px;
+    text-transform:uppercase;letter-spacing:.05em;
+  }
+  .map-chips{
+    display:flex;flex-wrap:wrap;gap:4px;
+    font-family:"JetBrains Mono","Consolas",monospace;font-size:.75rem;
+  }
+  .chip{background:rgba(0,0,0,.3);padding:3px 7px;border-radius:5px;display:flex;gap:4px;align-items:center}
+  .chip .arrow{color:var(--fg-dim)}
+  .chip .dst{color:var(--green)}
+
+  /* ── Editor ── */
+  .editor-info{
+    background:rgba(137,180,250,.08);border:1px solid rgba(137,180,250,.2);
+    border-left:4px solid var(--blue);border-radius:10px;
+    padding:14px 18px;margin-bottom:16px;font-size:.88rem;line-height:1.55;
+    color:var(--fg-dim);
+  }
+  .editor-info strong{color:var(--blue)}
+  .editor-info code{
+    background:rgba(0,0,0,.35);padding:2px 6px;border-radius:4px;
+    color:var(--yellow);font-family:"JetBrains Mono","Consolas",monospace;
+    font-size:.85em;
+  }
+  #editor-container{
+    max-height:62vh;overflow-y:auto;padding:4px;
+    background:rgba(49,50,68,.4);border:1px solid rgba(205,214,244,.08);
+    border-radius:var(--radius);
+  }
+  .editor-section{
+    padding:14px 18px;border-bottom:1px solid rgba(205,214,244,.06);
+  }
+  .editor-section:last-child{border-bottom:none}
+  .editor-header{
+    display:flex;justify-content:space-between;align-items:center;
+    margin-bottom:10px;gap:10px;flex-wrap:wrap;
+  }
+  .editor-title{
+    font-weight:700;color:var(--purple);font-size:.9rem;
+    text-transform:uppercase;letter-spacing:.05em;
+  }
+  .shift-ctl{
+    display:flex;align-items:center;gap:6px;
+    background:rgba(0,0,0,.25);padding:4px 8px;border-radius:8px;
+  }
+  .shift-ctl label{font-size:.78rem;color:var(--fg-dim)}
+  .shift-input{
+    width:52px;padding:4px 6px;border-radius:5px;
+    background:var(--bg-1);color:var(--fg);border:1px solid rgba(205,214,244,.15);
+    font-family:"JetBrains Mono","Consolas",monospace;font-size:.8rem;
+    text-align:center;outline:none;
+  }
+  .shift-input:focus{border-color:var(--blue)}
+  .btn-shift{
+    background:var(--yellow);color:var(--dark);border:none;
+    padding:4px 10px;border-radius:5px;font-weight:700;font-size:.75rem;
+    cursor:pointer;font-family:inherit;transition:filter .15s;
+  }
+  .btn-shift:hover{filter:brightness(1.1)}
+  .editor-grid{
+    display:grid;grid-template-columns:repeat(auto-fill,minmax(95px,1fr));
+    gap:8px;
+  }
+  .edit-cell{
+    display:flex;align-items:center;gap:4px;
+    background:rgba(0,0,0,.2);padding:5px 7px;border-radius:7px;
+    justify-content:center;
+  }
+  .edit-src{
+    font-family:"JetBrains Mono","Consolas",monospace;
+    font-size:.85rem;font-weight:700;color:var(--fg);min-width:14px;text-align:center;
+  }
+  .edit-arrow{color:var(--fg-mute);font-size:.75rem}
+  .edit-dst{
+    width:34px;padding:3px;border-radius:5px;
+    background:var(--bg-1);color:var(--green);
+    border:1px solid rgba(205,214,244,.15);
+    font-family:"JetBrains Mono","Consolas",monospace;
+    font-size:.85rem;font-weight:700;text-align:center;outline:none;
+    transition:border-color .15s;
+  }
+  .edit-dst:focus{border-color:var(--blue)}
+  .edit-dst.invalid{
+    border-color:var(--red);
+    background:rgba(243,139,168,.12);color:var(--red);
+  }
+  .editor-toolbar{
+    display:flex;justify-content:space-between;align-items:center;
+    gap:12px;margin-top:16px;flex-wrap:wrap;
+  }
+  .editor-status{
+    font-weight:700;font-size:.9rem;
+    padding:8px 14px;border-radius:8px;background:rgba(0,0,0,.25);
+  }
+  .editor-status.ok{color:var(--green)}
+  .editor-status.error{color:var(--red)}
+  .editor-actions{display:flex;gap:8px;flex-wrap:wrap}
+
+  /* Python tab */
+  .python-header{
+    display:flex;justify-content:space-between;align-items:flex-end;
+    gap:16px;flex-wrap:wrap;margin-bottom:16px;
+  }
+  .python-header h2{font-size:1.3rem;color:var(--fg);margin-bottom:4px}
+  .python-header p{color:var(--fg-dim);font-size:.9rem}
+  .code-container{
+    background:rgba(24,24,37,.95);border:1px solid rgba(205,214,244,.08);
+    border-radius:var(--radius);overflow:hidden;
+  }
+  .code-header-bar{
+    display:flex;align-items:center;justify-content:space-between;
+    padding:10px 18px;background:rgba(0,0,0,.3);
+    border-bottom:1px solid rgba(205,214,244,.06);
+    font-size:.8rem;color:var(--fg-dim);
+  }
+  .code-dots{display:flex;gap:6px}
+  .code-dots span{width:11px;height:11px;border-radius:50%;display:inline-block}
+  .code-dots span:nth-child(1){background:#f38ba8}
+  .code-dots span:nth-child(2){background:#f9e2af}
+  .code-dots span:nth-child(3){background:#a6e3a1}
+  #python-code{
+    display:block;padding:20px 22px;
+    font-family:"JetBrains Mono","Consolas","Menlo",monospace;
+    font-size:.82rem;line-height:1.6;color:var(--fg);white-space:pre;
+    overflow-x:auto;max-height:70vh;overflow-y:auto;tab-size:4;
+  }
+
+  /* Toast */
+  .toast{
+    position:fixed;bottom:30px;left:50%;transform:translateX(-50%) translateY(80px);
+    background:var(--bg-2);color:var(--fg);padding:12px 22px;border-radius:10px;
+    font-weight:600;font-size:.9rem;opacity:0;pointer-events:none;z-index:100;
+    transition:all .3s cubic-bezier(.4,0,.2,1);
+    box-shadow:0 8px 24px rgba(0,0,0,.4);
+    border:1px solid rgba(205,214,244,.1);
+  }
+  .toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
+
+  @media (max-width:980px){
+    .workspace{grid-template-columns:1fr}
+    .controls{flex-direction:row;flex-wrap:wrap;justify-content:center;min-width:auto;gap:12px}
+    .action-block{flex:1 1 200px;max-width:280px}
+    .btn-desc{display:none}
+    .editor-grid{grid-template-columns:repeat(auto-fill,minmax(85px,1fr))}
+  }
+
+  ::-webkit-scrollbar{width:10px;height:10px}
+  ::-webkit-scrollbar-track{background:transparent}
+  ::-webkit-scrollbar-thumb{background:rgba(205,214,244,.15);border-radius:6px}
+  ::-webkit-scrollbar-thumb:hover{background:rgba(205,214,244,.25)}
+</style>
+</head>
+<body>
+<div class="app">
+
+  <header>
+    <h1>🔐 Κρυπτογράφηση Κειμένου</h1>
+    <p>Ελληνικά • Αγγλικά • Ψηφία • Σύμβολα — αμφίδρομη μετατροπή με επεξεργάσιμες αντιστοιχίσεις</p>
+  </header>
+
+  <nav class="tabs" role="tablist">
+    <button class="tab active" data-tab="app"    role="tab">🔐 Εφαρμογή</button>
+    <button class="tab"        data-tab="editor" role="tab">⚙️ Επεξεργασία</button>
+    <button class="tab"        data-tab="python" role="tab">🐍 Κώδικας Python</button>
+  </nav>
+
+  <!-- ══════════ ΚΑΡΤΕΛΑ 1: ΕΦΑΡΜΟΓΗ ══════════ -->
+  <section class="tab-panel active" id="tab-app" role="tabpanel">
+    <div class="workspace">
+      <section class="panel">
+        <div class="panel-header">
+          <span class="label">Είσοδος</span>
+          <span class="counter" id="counter">0 χαρακτήρες</span>
+        </div>
+        <textarea id="input" placeholder="Γράψε ή επικόλλησε κείμενο εδώ..."></textarea>
+      </section>
+
+      <div class="controls">
+        <div class="action-block">
+          <button class="btn btn-encrypt" id="btn-encrypt" type="button">🔒 Κρυπτογράφηση</button>
+          <p class="btn-desc">Μετατρέπει κάθε χαρακτήρα σε άλλον σύμφωνα με τις τρέχουσες αντιστοιχίσεις.</p>
+        </div>
+        <div class="action-block">
+          <button class="btn btn-decrypt" id="btn-decrypt" type="button">🔓 Αποκρυπτογράφηση</button>
+          <p class="btn-desc">Επαναφέρει το αρχικό κείμενο με το αντίστροφο λεξικό (τιμές ⇄ κλειδιά).</p>
+        </div>
+        <div class="action-block">
+          <button class="btn btn-swap" id="btn-swap" type="button">🔁 Ανταλλαγή</button>
+          <p class="btn-desc">Αντιγράφει το αποτέλεσμα στην είσοδο για γρήγορη δοκιμή round-trip.</p>
+        </div>
+        <div class="action-block">
+          <button class="btn btn-clear" id="btn-clear" type="button">🗑️ Καθαρισμός</button>
+          <p class="btn-desc">Σβήνει και τα δύο πεδία και μηδενίζει τον μετρητή.</p>
+        </div>
+      </div>
+
+      <section class="panel">
+        <div class="panel-header">
+          <span class="label">Αποτέλεσμα</span>
+          <button class="btn-icon" id="btn-copy" type="button" title="Αντιγραφή στο πρόχειρο">📋 Αντιγραφή</button>
+        </div>
+        <textarea id="output" readonly placeholder="Το αποτέλεσμα θα εμφανιστεί εδώ..."></textarea>
+      </section>
+    </div>
+
+    <section class="mapping-section">
+      <details>
+        <summary>📖 Πίνακας Αντιστοίχισης (πάτησε για ανάπτυξη)</summary>
+        <div class="mapping-grid" id="mapping-grid"></div>
+      </details>
+    </section>
+  </section>
+
+  <!-- ══════════ ΚΑΡΤΕΛΑ 2: ΕΠΕΞΕΡΓΑΣΙΑ ══════════ -->
+  <section class="tab-panel" id="tab-editor" role="tabpanel">
+
+    <div class="editor-info">
+      <strong>Πώς λειτουργεί:</strong> Άλλαξε όποια αντιστοίχιση θέλεις — κάθε κελί είναι
+      <code>πηγή → [τιμή]</code>. Το πεδίο <code>Shift</code> αναδιατάσσει ολόκληρη την κατηγορία.
+      Οι αλλαγές <strong>δεν εφαρμόζονται αυτόματα</strong>· πάτησε <strong>💾 Εφαρμογή</strong>
+      στο κάτω μέρος. Αν υπάρχει <strong style="color:var(--red)">διπλή τιμή</strong>,
+      το κουμπί απενεργοποιείται μέχρι να διορθωθεί (απαιτείται για αμφίδρομη μετατροπή).
+    </div>
+
+    <div id="editor-container"></div>
+
+    <div class="editor-toolbar">
+      <div class="editor-status" id="editor-status">Φόρτωση...</div>
+      <div class="editor-actions">
+        <button class="btn btn-copy"     id="btn-cancel-maps" type="button">↩️ Ακύρωση αλλαγών</button>
+        <button class="btn btn-swap"     id="btn-reset-maps"  type="button">↺ Επαναφορά προεπιλογών</button>
+        <button class="btn btn-encrypt"  id="btn-apply-maps"  type="button">💾 Εφαρμογή</button>
+      </div>
+    </div>
+
+  </section>
+
+  <!-- ══════════ ΚΑΡΤΕΛΑ 3: PYTHON ══════════ -->
+  <section class="tab-panel" id="tab-python" role="tabpanel">
+    <div class="python-header">
+      <div>
+        <h2>🐍 Πλήρης Κώδικας Python</h2>
+        <p>Ο αυτούσιος κώδικας Tkinter, με ενσωματωμένο editor αντιστοιχίσεων.
+           Αποθήκευσε ως <code>crypto.py</code> και τρέξε <code>python crypto.py</code>.</p>
+      </div>
+      <button class="btn btn-copy" id="btn-copy-python" type="button">📋 Αντιγραφή κώδικα</button>
+    </div>
+    <div class="code-container">
+      <div class="code-header-bar">
+        <div class="code-dots"><span></span><span></span><span></span></div>
+        <span>crypto.py</span>
+        <span id="python-line-count"></span>
+      </div>
+      <pre><code id="python-code"></code></pre>
+    </div>
+  </section>
+
+  <div class="toast" id="toast"></div>
+</div>
+
+<!-- ═══════════ ΑΠΟΘΗΚΕΥΜΕΝΟΣ PYTHON ═══════════ -->
+<script type="text/plain" id="python-source">
+import tkinter as tk
+from tkinter import messagebox
+from copy import deepcopy
+import unicodedata
+
+# ─────────────────────────────────────────────────────────────
+# 1. ΣΥΝΟΛΑ ΧΑΡΑΚΤΗΡΩΝ
+# ─────────────────────────────────────────────────────────────
+GREEK_LOWER      = "αβγδεζηθικλμνξοπρστυφχψως"
+GREEK_LOWER_ACC  = "άέήίόύώ"
+GREEK_LOWER_DIA  = "ϊϋΐΰ"
+GREEK_UPPER      = "ΑΒΓΔΕΖΗΘΙΚΛΜΝΞΟΠΡΣΤΥΦΧΨΩ"
+GREEK_UPPER_ACC  = "ΆΈΉΊΌΎΏ"
+GREEK_UPPER_DIA  = "ΪΫ"
+EN_LOWER         = "abcdefghijklmnopqrstuvwxyz"
+EN_UPPER         = "ABCDEFGHIJKLMNOPQRSTUVWXYZ"
+DIGITS           = "0123456789"
+SPECIAL          = (" .,!?;:'\"()[]{}<>-_+=*/\\|@#$%^&~`"
+                    "«»“”‘’—–…·§©®™°±×÷¬µ€£¥")
+
+ALL_CHARS = (GREEK_LOWER + GREEK_LOWER_ACC + GREEK_LOWER_DIA +
+             GREEK_UPPER + GREEK_UPPER_ACC + GREEK_UPPER_DIA +
+             EN_LOWER + EN_UPPER + DIGITS + SPECIAL)
+CHAR_SET = set(ALL_CHARS)
+assert len(CHAR_SET) == len(ALL_CHARS), "Διπλοί χαρακτήρες!"
+
+# ─────────────────────────────────────────────────────────────
+# 2. ΛΕΞΙΚΑ
+# ─────────────────────────────────────────────────────────────
+def shift_map(chars, shift):
+    n = len(chars)
+    return {chars[i]: chars[(i + shift) % n] for i in range(n)}
+
+def make_default_categories():
+    return {
+        "Ελληνικά πεζά":         shift_map(GREEK_LOWER, 5),
+        "Ελληνικά πεζά (τόνοι)": shift_map(GREEK_LOWER_ACC, 3),
+        "Ελληνικά πεζά (διαλ.)": shift_map(GREEK_LOWER_DIA, 2),
+        "Ελληνικά κεφαλαία":     shift_map(GREEK_UPPER, 5),
+        "Ελληνικά κεφ. (τόνοι)": shift_map(GREEK_UPPER_ACC, 3),
+        "Ελληνικά κεφ. (διαλ.)": shift_map(GREEK_UPPER_DIA, 1),
+        "Αγγλικά πεζά":          shift_map(EN_LOWER, 13),
+        "Αγγλικά κεφαλαία":      shift_map(EN_UPPER, 13),
+        "Ψηφία":                 shift_map(DIGITS, 3),
+        "Ειδικοί χαρακτήρες":    shift_map(SPECIAL, 7),
+    }
+
+CATEGORIES = make_default_categories()
+
+ΚΡΥΠΤΟΓΡΑΦΙΣΗ = {}
+for m in CATEGORIES.values():
+    ΚΡΥΠΤΟΓΡΑΦΙΣΗ.update(m)
+ΑΠΟΚΡΥΠΤΟΓΡΑΦΙΣΗ = {v: k for k, v in ΚΡΥΠΤΟΓΡΑΦΙΣΗ.items()}
+assert len(ΑΠΟΚΡΥΠΤΟΓΡΑΦΙΣΗ) == len(ΚΡΥΠΤΟΓΡΑΦΙΣΗ)
+
+def validate_maps(maps):
+    all_src, all_val = [], []
+    for m in maps.values():
+        all_src.extend(m.keys())
+        all_val.extend(m.values())
+    if len(all_src) != len(ALL_CHARS):
+        return False, f"Λάθος πλήθος κλειδιών ({len(all_src)} ≠ {len(ALL_CHARS)})"
+    if set(all_src) != CHAR_SET:
+        return False, "Υπάρχουν κλειδιά εκτός συνόλου"
+    if any(len(v) != 1 for v in all_val):
+        return False, "Κάθε τιμή πρέπει να είναι ένας χαρακτήρας"
+    if not set(all_val).issubset(CHAR_SET):
+        return False, "Κάποιες τιμές είναι εκτός συνόλου"
+    if len(set(all_val)) != len(all_val):
+        return False, "Υπάρχουν διπλές τιμές (μη αντιστρέψιμο)"
+    return True, "OK"
+
+def encrypt(text):
+    text = unicodedata.normalize("NFC", text)
+    return "".join(ΚΡΥΠΤΟΓΡΑΦΙΣΗ.get(c, c) for c in text)
+
+def decrypt(text):
+    return "".join(ΑΠΟΚΡΥΠΤΟΓΡΑΦΙΣΗ.get(c, c) for c in text)
+
+# ─────────────────────────────────────────────────────────────
+# 3. ΧΡΩΜΑΤΑ & HELPERS
+# ─────────────────────────────────────────────────────────────
+BG        = "#1e1e2e"
+BG_CARD   = "#313244"
+BG_INPUT  = "#181825"
+BG_3      = "#45475a"
+FG        = "#cdd6f4"
+FG_DIM    = "#a6adc8"
+BLUE      = "#89b4fa"
+GREEN     = "#a6e3a1"
+RED       = "#f38ba8"
+PURPLE    = "#cba6f7"
+YELLOW    = "#f9e2af"
+DARK      = "#1e1e2e"
+
+def show_char(c):
+    return {" ": "␣", "\t": "⇥", "\n": "↵"}.get(c, c)
+
+# ─────────────────────────────────────────────────────────────
+# 4. ΠΑΡΑΘΥΡΟ ΕΠΕΞΕΡΓΑΣΙΑΣ ΑΝΤΙΣΤΟΙΧΙΣΕΩΝ
+# ─────────────────────────────────────────────────────────────
+class MappingEditor:
+    def __init__(self, parent, on_apply):
+        self.on_apply = on_apply
+        self.draft = deepcopy(CATEGORIES)
+        self.entries = {}
+
+        self.win = tk.Toplevel(parent)
+        self.win.title("⚙️ Επεξεργασία Αντιστοιχίσεων")
+        self.win.geometry("1060x780")
+        self.win.configure(bg=BG)
+        self.win.transient(parent)
+
+        tk.Label(self.win, text="⚙️ Επεξεργασία Αντιστοιχίσεων",
+                 font=("Segoe UI", 16, "bold"),
+                 bg=BG, fg=FG).pack(pady=(16, 4))
+        tk.Label(self.win,
+                 text="Άλλαξε τις τιμές ή εφάρμοσε shift ανά κατηγορία. "
+                      "Πάτησε Εφαρμογή για αποθήκευση.",
+                 font=("Segoe UI", 9), bg=BG, fg=FG_DIM).pack(pady=(0, 10))
+
+        self._build_scroll()
+        self._build_bottom()
+        self._rebuild_grid()
+
+    def _build_scroll(self):
+        wrap = tk.Frame(self.win, bg=BG)
+        wrap.pack(fill="both", expand=True, padx=20, pady=(0, 10))
+
+        self.canvas = tk.Canvas(wrap, bg=BG_CARD,
+                                highlightthickness=0, bd=0)
+        sb = tk.Scrollbar(wrap, orient="vertical", command=self.canvas.yview)
+        self.scroll_frame = tk.Frame(self.canvas, bg=BG_CARD)
+        self.scroll_frame.bind(
+            "<Configure>",
+            lambda e: self.canvas.configure(scrollregion=self.canvas.bbox("all")))
+        self.canvas.create_window((0, 0), window=self.scroll_frame, anchor="nw")
+        self.canvas.configure(yscrollcommand=sb.set)
+        self.canvas.pack(side="left", fill="both", expand=True)
+        sb.pack(side="right", fill="y")
+
+        def on_wheel(e):
+            self.canvas.yview_scroll(int(-e.delta / 120), "units")
+        self.canvas.bind_all("<MouseWheel>", on_wheel)
+
+    def _build_bottom(self):
+        bar = tk.Frame(self.win, bg=BG_CARD)
+        bar.pack(fill="x", padx=20, pady=(0, 16), side="bottom")
+
+        self.status = tk.StringVar(value="Έτοιμο")
+        tk.Label(bar, textvariable=self.status, font=("Segoe UI", 10, "bold"),
+                 bg=BG_CARD, fg=FG_DIM, anchor="w").pack(
+                     side="left", padx=14, pady=12, fill="x", expand=True)
+
+        tk.Button(bar, text="✕ Κλείσιμο", font=("Segoe UI", 10, "bold"),
+                  bg=BG_3, fg=FG, relief="flat", bd=0, padx=16, pady=8,
+                  cursor="hand2", command=self.win.destroy).pack(
+                      side="right", padx=(6, 10), pady=10)
+        tk.Button(bar, text="↺ Επαναφορά", font=("Segoe UI", 10, "bold"),
+                  bg=PURPLE, fg=DARK, relief="flat", bd=0, padx=16, pady=8,
+                  cursor="hand2", command=self._reset).pack(
+                      side="right", padx=6, pady=10)
+        tk.Button(bar, text="💾 Εφαρμογή", font=("Segoe UI", 10, "bold"),
+                  bg=GREEN, fg=DARK, relief="flat", bd=0, padx=16, pady=8,
+                  cursor="hand2", command=self._apply).pack(
+                      side="right", padx=6, pady=10)
+
+    def _rebuild_grid(self):
+        for w in self.scroll_frame.winfo_children():
+            w.destroy()
+        self.entries = {}
+
+        for cat_name, mapping in self.draft.items():
+            section = tk.Frame(self.scroll_frame, bg=BG_CARD)
+            section.pack(fill="x", padx=14, pady=(10, 6))
+
+            head = tk.Frame(section, bg=BG_CARD)
+            head.pack(fill="x", pady=(0, 8))
+            tk.Label(head, text=f"── {cat_name} ──",
+                     font=("Segoe UI", 11, "bold"),
+                     bg=BG_CARD, fg=PURPLE).pack(side="left")
+
+            shift_box = tk.Frame(head, bg=BG_CARD)
+            shift_box.pack(side="right")
+            tk.Label(shift_box, text="Shift:", font=("Segoe UI", 9),
+                     bg=BG_CARD, fg=FG_DIM).pack(side="left", padx=(0, 4))
+            shift_var = tk.StringVar(value="0")
+            tk.Spinbox(shift_box, from_=0, to=len(mapping) - 1,
+                       textvariable=shift_var, width=4,
+                       font=("Consolas", 10), bg=BG_INPUT, fg=FG,
+                       buttonbackground=BG_3, relief="flat", bd=0).pack(
+                           side="left", padx=4)
+            tk.Button(shift_box, text="↻", font=("Segoe UI", 10, "bold"),
+                      bg=YELLOW, fg=DARK, relief="flat", bd=0, padx=10, pady=2,
+                      cursor="hand2",
+                      command=lambda c=cat_name, v=shift_var:
+                          self._apply_shift(c, v)).pack(side="left", padx=(4, 0))
+
+            grid = tk.Frame(section, bg=BG_CARD)
+            grid.pack(fill="x")
+
+            vcmd = (self.win.register(lambda P: len(P) <= 1), "%P")
+            per_row = 6
+            for i, src in enumerate(mapping.keys()):
+                cell = tk.Frame(grid, bg=BG_CARD)
+                cell.grid(row=i // per_row, column=i % per_row,
+                          padx=3, pady=3, sticky="w")
+
+                tk.Label(cell, text=show_char(src),
+                         font=("Consolas", 12, "bold"),
+                         bg=BG_CARD, fg=FG, width=2).pack(side="left")
+                tk.Label(cell, text="→", font=("Consolas", 10),
+                         bg=BG_CARD, fg=FG_DIM).pack(side="left", padx=2)
+
+                ent = tk.Entry(cell, font=("Consolas", 12, "bold"),
+                               width=3, bg=BG_INPUT, fg=GREEN,
+                               relief="flat", bd=0, justify="center",
+                               insertbackground=FG,
+                               validate="key", validatecommand=vcmd)
+                ent.insert(0, mapping[src])
+                ent.pack(side="left", padx=2)
+                ent.bind("<KeyRelease>",
+                         lambda e, c=cat_name, s=src: self._on_edit(c, s))
+
+                self.entries[(cat_name, src)] = ent
+
+            tk.Frame(self.scroll_frame, bg=BG_3, height=1).pack(
+                fill="x", padx=14, pady=(4, 0))
+
+        self._update_status()
+
+    def _apply_shift(self, cat_name, shift_var):
+        try:
+            shift = int(shift_var.get())
+        except ValueError:
+            return
+        chars = list(self.draft[cat_name].keys())
+        n = len(chars)
+        self.draft[cat_name] = {
+            chars[i]: chars[(i + shift) % n] for i in range(n)
+        }
+        self._rebuild_grid()
+
+    def _on_edit(self, cat, src):
+        val = self.entries[(cat, src)].get()
+        self.draft[cat][src] = val
+        self._update_status()
+
+    def _update_status(self):
+        ok, msg = validate_maps(self.draft)
+        if ok:
+            self.status.set("✓ Έγκυρο — πάτησε Εφαρμογή για αποθήκευση")
+        else:
+            self.status.set(f"⚠️ {msg}")
+
+    def _reset(self):
+        self.draft = make_default_categories()
+        self._rebuild_grid()
+        self.status.set("↺ Επαναφορά προεπιλογών — πάτησε Εφαρμογή")
+
+    def _apply(self):
+        ok, msg = validate_maps(self.draft)
+        if not ok:
+            messagebox.showerror("Σφάλμα εγκυρότητας",
+                                 f"Μη έγκυρες αντιστοιχίσεις:\n\n{msg}")
+            return
+        for cat_name in CATEGORIES:
+            CATEGORIES[cat_name].clear()
+            CATEGORIES[cat_name].update(self.draft[cat_name])
+        ΚΡΥΠΤΟΓΡΑΦΙΣΗ.clear()
+        for m in CATEGORIES.values():
+            ΚΡΥΠΤΟΓΡΑΦΙΣΗ.update(m)
+        ΑΠΟΚΡΥΠΤΟΓΡΑΦΙΣΗ.clear()
+        for k, v in ΚΡΥΠΤΟΓΡΑΦΙΣΗ.items():
+            ΑΠΟΚΡΥΠΤΟΓΡΑΦΙΣΗ[v] = k
+        self.on_apply()
+        self.status.set("💾 Εφαρμόστηκε επιτυχώς")
+        messagebox.showinfo("Επιτυχία", "Οι αντιστοιχίσεις εφαρμόστηκαν!")
+
+# ─────────────────────────────────────────────────────────────
+# 5. ΚΥΡΙΑ ΕΦΑΡΜΟΓΗ
+# ─────────────────────────────────────────────────────────────
+class CryptoApp:
+    def __init__(self, root):
+        self.root = root
+        root.title("🔐 Κρυπτογράφηση Κειμένου")
+        root.geometry("1140x780")
+        root.minsize(860, 620)
+        root.configure(bg=BG)
+
+        h = tk.Frame(root, bg=BG)
+        h.pack(fill="x", padx=30, pady=(24, 8))
+        title_row = tk.Frame(h, bg=BG)
+        title_row.pack(fill="x")
+        tk.Label(title_row, text="🔐 Κρυπτογράφηση Κειμένου",
+                 font=("Segoe UI", 24, "bold"),
+                 bg=BG, fg=FG).pack(side="left")
+        tk.Button(title_row, text="⚙️ Επεξεργασία Αντιστοιχίσεων",
+                  font=("Segoe UI", 10, "bold"),
+                  bg=PURPLE, fg=DARK, relief="flat", bd=0,
+                  padx=16, pady=8, cursor="hand2",
+                  command=self.open_editor).pack(side="right")
+        tk.Label(h, text="Ελληνικά • Αγγλικά • Ψηφία • Σύμβολα — αμφίδρομη μετατροπή",
+                 font=("Segoe UI", 10), bg=BG, fg=FG_DIM).pack(anchor="w", pady=(4, 0))
+
+        ws = tk.Frame(root, bg=BG)
+        ws.pack(fill="both", expand=True, padx=30, pady=12)
+        ws.columnconfigure(0, weight=1)
+        ws.columnconfigure(2, weight=1)
+        ws.rowconfigure(0, weight=1)
+
+        left = self._pane(ws, "Είσοδος")
+        left["frame"].grid(row=0, column=0, sticky="nsew")
+        self.input_text = left["text"]
+        self.input_counter = left["counter"]
+
+        mid = tk.Frame(ws, bg=BG)
+        mid.grid(row=0, column=1, sticky="ns", padx=18)
+
+        self._action(mid, "🔒  Κρυπτογράφηση", BLUE, self.do_encrypt,
+                     "Μετατρέπει κάθε χαρακτήρα σύμφωνα με τις τρέχουσες αντιστοιχίσεις.")
+        self._action(mid, "🔓  Αποκρυπτογράφηση", GREEN, self.do_decrypt,
+                     "Επαναφέρει το αρχικό κείμενο μέσω του αντίστροφου λεξικού.")
+        self._action(mid, "🔁  Ανταλλαγή", PURPLE, self.do_swap,
+                     "Μεταφέρει το αποτέλεσμα στην είσοδο.")
+        self._action(mid, "🗑️  Καθαρισμός", RED, self.do_clear,
+                     "Σβήνει και τα δύο πεδία και μηδενίζει τον μετρητή.")
+
+        right = self._pane(ws, "Αποτέλεσμα")
+        right["frame"].grid(row=0, column=2, sticky="nsew")
+        self.output_text = right["text"]
+        tk.Button(right["header"], text="📋 Αντιγραφή",
+                  font=("Segoe UI", 9, "bold"), bg=BG_CARD, fg=FG,
+                  activebackground=BG_3, activeforeground=FG,
+                  relief="flat", bd=0, padx=10, pady=4, cursor="hand2",
+                  command=self.do_copy).pack(side="right")
+
+        self.status = tk.StringVar(value="Έτοιμο")
+        tk.Label(root, textvariable=self.status, font=("Segoe UI", 9),
+                 bg=BG, fg=FG_DIM, anchor="w", padx=30, pady=6).pack(fill="x")
+
+        self.input_text.bind("<KeyRelease>", self._update_counter)
+
+    def _pane(self, parent, title):
+        frame = tk.Frame(parent, bg=BG_CARD)
+        header = tk.Frame(frame, bg=BG_CARD)
+        header.pack(fill="x", padx=14, pady=(10, 6))
+        tk.Label(header, text=title, font=("Segoe UI", 11, "bold"),
+                 bg=BG_CARD, fg=FG).pack(side="left")
+        counter = tk.Label(header, text="0", font=("Segoe UI", 9),
+                           bg=BG_CARD, fg=FG_DIM)
+        counter.pack(side="right")
+
+        inner = tk.Frame(frame, bg=BG_INPUT)
+        inner.pack(fill="both", expand=True, padx=10, pady=(0, 10))
+        text = tk.Text(inner, font=("Consolas", 13), bg=BG_INPUT, fg=FG,
+                       insertbackground=FG, relief="flat", bd=0,
+                       padx=14, pady=14, wrap="word",
+                       selectbackground="#585b70", selectforeground=FG)
+        text.pack(fill="both", expand=True)
+        return {"frame": frame, "text": text,
+                "counter": counter, "header": header}
+
+    def _action(self, parent, txt, color, cmd, desc):
+        tk.Button(parent, text=txt, font=("Segoe UI", 10, "bold"),
+                  bg=color, fg=DARK, activebackground=color,
+                  activeforeground=DARK, relief="flat", bd=0,
+                  padx=14, pady=10, cursor="hand2", command=cmd,
+                  width=18).pack(pady=(6, 2))
+        tk.Label(parent, text=desc, font=("Segoe UI", 8),
+                 bg=BG, fg=FG_DIM, wraplength=200, justify="left",
+                 anchor="w").pack(fill="x", padx=2, pady=(0, 6))
+
+    def _update_counter(self, event=None):
+        n = len(self.input_text.get("1.0", "end-1c"))
+        self.input_counter.config(text=str(n))
+
+    def _out(self, txt):
+        self.output_text.delete("1.0", "end")
+        self.output_text.insert("1.0", txt)
+
+    def _msg(self, m):
+        self.status.set(m)
+
+    def open_editor(self):
+        MappingEditor(self.root, on_apply=self._on_maps_applied)
+
+    def _on_maps_applied(self):
+        self._msg("⚙️ Αντιστοιχίσεις ενημερώθηκαν")
+
+    def do_encrypt(self):
+        txt = self.input_text.get("1.0", "end-1c")
+        self._out(encrypt(txt))
+        self._msg(f"🔒 Κρυπτογραφήθηκαν {len(txt)} χαρακτήρες")
+
+    def do_decrypt(self):
+        txt = self.input_text.get("1.0", "end-1c")
+        self._out(decrypt(txt))
+        self._msg(f"🔓 Αποκρυπτογραφήθηκαν {len(txt)} χαρακτήρες")
+
+    def do_swap(self):
+        out = self.output_text.get("1.0", "end-1c")
+        if out:
+            self.input_text.delete("1.0", "end")
+            self.input_text.insert("1.0", out)
+            self._update_counter()
+            self._msg("🔁 Αντιγράφηκε στην είσοδο")
+
+    def do_clear(self):
+        self.input_text.delete("1.0", "end")
+        self.output_text.delete("1.0", "end")
+        self._update_counter()
+        self._msg("🗑️ Καθαρίστηκε")
+
+    def do_copy(self):
+        out = self.output_text.get("1.0", "end-1c")
+        if out:
+            self.root.clipboard_clear()
+            self.root.clipboard_append(out)
+            self._msg("📋 Αντιγράφηκε στο πρόχειρο")
+
+
+if __name__ == "__main__":
+    sample = "καλημέρα κόσμε — ΆΈΉΊΌΎΏ ϊϋΐΰ Hello World 123!"
+    enc = encrypt(sample)
+    print("Αρχικό    :", sample)
+    print("Κρυπτό    :", enc)
+    print("Αποκρυπτό :", decrypt(enc))
+    assert decrypt(enc) == sample, "Round-trip failed!"
+
+    root = tk.Tk()
+    CryptoApp(root)
+    root.mainloop()
+</script>
+
+<!-- ═══════════ ΚΥΡΙΩΣ JS ═══════════ -->
+<script>
+// ─── 1. ΛΕΞΙΚΑ ───
+const GREEK_LOWER     = "αβγδεζηθικλμνξοπρστυφχψως";
+const GREEK_LOWER_ACC = "άέήίόύώ";
+const GREEK_LOWER_DIA = "ϊϋΐΰ";
+const GREEK_UPPER     = "ΑΒΓΔΕΖΗΘΙΚΛΜΝΞΟΠΡΣΤΥΦΧΨΩ";
+const GREEK_UPPER_ACC = "ΆΈΉΊΌΎΏ";
+const GREEK_UPPER_DIA = "ΪΫ";
+const EN_LOWER        = "abcdefghijklmnopqrstuvwxyz";
+const EN_UPPER        = "ABCDEFGHIJKLMNOPQRSTUVWXYZ";
+const DIGITS          = "0123456789";
+const SPECIAL         = " .,!?;:'\"()[]{}<>-_+=*/\\|@#$%^&~`«»“”‘’—–…·§©®™°±×÷¬µ€£¥";
+
+function shiftMap(chars, shift) {
+  const n = chars.length, m = {};
+  for (let i = 0; i < n; i++) m[chars[i]] = chars[(i + shift) % n];
+  return m;
+}
+
+const DEFAULT_CATEGORIES = {
+  "Ελληνικά πεζά":         shiftMap(GREEK_LOWER, 5),
+  "Ελληνικά πεζά (τόνοι)": shiftMap(GREEK_LOWER_ACC, 3),
+  "Ελληνικά πεζά (διαλ.)": shiftMap(GREEK_LOWER_DIA, 2),
+  "Ελληνικά κεφαλαία":     shiftMap(GREEK_UPPER, 5),
+  "Ελληνικά κεφ. (τόνοι)": shiftMap(GREEK_UPPER_ACC, 3),
+  "Ελληνικά κεφ. (διαλ.)": shiftMap(GREEK_UPPER_DIA, 1),
+  "Αγγλικά πεζά":          shiftMap(EN_LOWER, 13),
+  "Αγγλικά κεφαλαία":      shiftMap(EN_UPPER, 13),
+  "Ψηφία":                 shiftMap(DIGITS, 3),
+  "Ειδικοί χαρακτήρες":    shiftMap(SPECIAL, 7),
+};
+
+const ALL_CHARS = [...new Set(
+  Object.values(DEFAULT_CATEGORIES).flatMap(m => Object.keys(m))
+)];
+const CHAR_SET = new Set(ALL_CHARS);
+
+// ─── 2. ΚΑΤΑΣΤΑΣΗ ───
+let currentMaps = deepCopy(DEFAULT_CATEGORIES);
+let draftMaps   = null;
+let ENCRYPT_MAP = {};
+let DECRYPT_MAP = {};
+
+function deepCopy(maps) {
+  const r = {};
+  for (const [k, v] of Object.entries(maps)) r[k] = { ...v };
+  return r;
+}
+
+function rebuildActive() {
+  ENCRYPT_MAP = {};
+  for (const m of Object.values(currentMaps)) Object.assign(ENCRYPT_MAP, m);
+  DECRYPT_MAP = {};
+  for (const [k, v] of Object.entries(ENCRYPT_MAP)) DECRYPT_MAP[v] = k;
+}
+
+function validate(maps) {
+  const srcs = [], vals = [];
+  for (const m of Object.values(maps)) {
+    srcs.push(...Object.keys(m));
+    vals.push(...Object.values(m));
+  }
+  if (srcs.length !== ALL_CHARS.length)
+    return { ok: false, msg: `Λάθος πλήθος κλειδιών (${srcs.length} ≠ ${ALL_CHARS.length})` };
+  const srcSet = new Set(srcs);
+  if (srcSet.size !== srcs.length) return { ok: false, msg: "Διπλά κλειδιά" };
+  for (const s of srcSet)
+    if (!CHAR_SET.has(s)) return { ok: false, msg: `Κλειδί εκτός συνόλου: '${s}'` };
+  const valSet = new Set(vals);
+  if (valSet.size !== vals.length) return { ok: false, msg: "Διπλές τιμές (μη αντιστρέψιμο)" };
+  for (const v of valSet) {
+    if (v.length !== 1) return { ok: false, msg: "Κάθε τιμή πρέπει να είναι ένας χαρακτήρας" };
+    if (!CHAR_SET.has(v)) return { ok: false, msg: `Τιμή εκτός συνόλου: '${v}'` };
+  }
+  return { ok: true };
+}
+
+function encrypt(text) {
+  text = text.normalize("NFC");
+  return [...text].map(c => ENCRYPT_MAP[c] ?? c).join("");
+}
+function decrypt(text) {
+  return [...text].map(c => DECRYPT_MAP[c] ?? c).join("");
+}
+
+rebuildActive();
+
+// ─── 3. TABS ───
+const tabs   = document.querySelectorAll(".tab");
+const panels = document.querySelectorAll(".tab-panel");
+tabs.forEach(t => t.addEventListener("click", () => {
+  tabs.forEach(x => x.classList.remove("active"));
+  panels.forEach(p => p.classList.remove("active"));
+  t.classList.add("active");
+  document.getElementById("tab-" + t.dataset.tab).classList.add("active");
+}));
+
+// ─── 4. UI HELPERS ───
+const inputEl   = document.getElementById("input");
+const outputEl  = document.getElementById("output");
+const counterEl = document.getElementById("counter");
+const toastEl   = document.getElementById("toast");
+
+function show(c) {
+  return c === " " ? "␣" : c === "\t" ? "⇥" : c === "\n" ? "↵" : c;
+}
+
+function updateCounter() {
+  counterEl.textContent = inputEl.value.length + " χαρακτήρες";
+}
+
+let toastTimer;
+function toast(msg) {
+  toastEl.textContent = msg;
+  toastEl.classList.add("show");
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => toastEl.classList.remove("show"), 2000);
+}
+
+inputEl.addEventListener("input", updateCounter);
+
+document.getElementById("btn-encrypt").onclick = () => {
+  if (!inputEl.value.trim()) return toast("⚠️ Γράψε πρώτα κάτι στην είσοδο");
+  outputEl.value = encrypt(inputEl.value);
+  toast("🔒 Κρυπτογραφήθηκε");
+};
+document.getElementById("btn-decrypt").onclick = () => {
+  if (!inputEl.value.trim()) return toast("⚠️ Γράψε πρώτα κάτι στην είσοδο");
+  outputEl.value = decrypt(inputEl.value);
+  toast("🔓 Αποκρυπτογραφήθηκε");
+};
+document.getElementById("btn-swap").onclick = () => {
+  if (!outputEl.value) return toast("⚠️ Δεν υπάρχει αποτέλεσμα");
+  inputEl.value = outputEl.value;
+  updateCounter();
+  toast("🔁 Αντιγράφηκε στην είσοδο");
+};
+document.getElementById("btn-clear").onclick = () => {
+  inputEl.value = ""; outputEl.value = ""; updateCounter();
+  toast("🗑️ Καθαρίστηκε");
+};
+document.getElementById("btn-copy").onclick = async () => {
+  if (!outputEl.value) return toast("⚠️ Δεν υπάρχει αποτέλεσμα");
+  try {
+    await navigator.clipboard.writeText(outputEl.value);
+    toast("📋 Αντιγράφηκε");
+  } catch {
+    outputEl.select(); document.execCommand("copy");
+    toast("📋 Αντιγράφηκε");
+  }
+};
+
+// ─── 5. ΠΙΝΑΚΑΣ ───
+function rebuildMappingTable() {
+  const grid = document.getElementById("mapping-grid");
+  grid.innerHTML = "";
+  for (const [name, map] of Object.entries(currentMaps)) {
+    const cat = document.createElement("div");
+    cat.className = "map-category";
+    const h = document.createElement("h4");
+    h.textContent = name;
+    cat.appendChild(h);
+    const chips = document.createElement("div");
+    chips.className = "map-chips";
+    for (const [src, dst] of Object.entries(map)) {
+      const chip = document.createElement("span");
+      chip.className = "chip";
+      const s = document.createElement("span");
+      s.textContent = show(src);
+      const a = document.createElement("span");
+      a.className = "arrow"; a.textContent = "→";
+      const d = document.createElement("span");
+      d.className = "dst"; d.textContent = show(dst);
+      chip.append(s, a, d);
+      chips.appendChild(chip);
+    }
+    cat.appendChild(chips);
+    grid.appendChild(cat);
+  }
+}
+
+// ─── 6. EDITOR ───
+const editorContainer = document.getElementById("editor-container");
+const editorStatus    = document.getElementById("editor-status");
+const applyBtn        = document.getElementById("btn-apply-maps");
+
+function buildEditorUI() {
+  editorContainer.innerHTML = "";
+  for (const [catName, map] of Object.entries(draftMaps)) {
+    const section = document.createElement("div");
+    section.className = "editor-section";
+
+    const header = document.createElement("div");
+    header.className = "editor-header";
+    const title = document.createElement("span");
+    title.className = "editor-title";
+    title.textContent = catName;
+    header.appendChild(title);
+
+    const shiftCtl = document.createElement("div");
+    shiftCtl.className = "shift-ctl";
+    const lbl = document.createElement("label");
+    lbl.textContent = "Shift:";
+    const shiftInput = document.createElement("input");
+    shiftInput.type = "number";
+    shiftInput.min = "0";
+    shiftInput.max = String(Object.keys(map).length - 1);
+    shiftInput.value = "0";
+    shiftInput.className = "shift-input";
+    const shiftBtn = document.createElement("button");
+    shiftBtn.className = "btn-shift";
+    shiftBtn.textContent = "↻ Εφαρμογή";
+    shiftBtn.title = "Εφαρμογή shift σε ολόκληρη την κατηγορία";
+    shiftBtn.onclick = () => {
+      const shift = parseInt(shiftInput.value) || 0;
+      const chars = Object.keys(draftMaps[catName]);
+      const shifted = {};
+      for (let i = 0; i < chars.length; i++)
+        shifted[chars[i]] = chars[(i + shift) % chars.length];
+      draftMaps[catName] = shifted;
+      buildEditorUI();
+    };
+    shiftCtl.append(lbl, shiftInput, shiftBtn);
+    header.appendChild(shiftCtl);
+    section.appendChild(header);
+
+    const grid = document.createElement("div");
+    grid.className = "editor-grid";
+    for (const [src, dst] of Object.entries(map)) {
+      const cell = document.createElement("div");
+      cell.className = "edit-cell";
+      const s = document.createElement("span");
+      s.className = "edit-src"; s.textContent = show(src);
+      const a = document.createElement("span");
+      a.className = "edit-arrow"; a.textContent = "→";
+      const inp = document.createElement("input");
+      inp.type = "text";
+      inp.className = "edit-dst";
+      inp.maxLength = 1;
+      inp.value = dst;
+      inp.dataset.cat = catName;
+      inp.dataset.src = src;
+      inp.addEventListener("input", onEditorInput);
+      cell.append(s, a, inp);
+      grid.appendChild(cell);
+    }
+    section.appendChild(grid);
+    editorContainer.appendChild(section);
+  }
+  validateAndUpdateEditor();
+}
+
+function onEditorInput(e) {
+  const inp = e.target;
+  draftMaps[inp.dataset.cat][inp.dataset.src] = inp.value;
+  validateAndUpdateEditor();
+}
+
+function validateAndUpdateEditor() {
+  const result = validate(draftMaps);
+  if (result.ok) {
+    editorStatus.textContent = "✓ Οι αντιστοιχίσεις είναι έγκυρες";
+    editorStatus.className = "editor-status ok";
+    applyBtn.disabled = false;
+  } else {
+    editorStatus.textContent = "⚠️ " + result.msg;
+    editorStatus.className = "editor-status error";
+    applyBtn.disabled = true;
+  }
+
+  const counts = {};
+  for (const m of Object.values(draftMaps))
+    for (const v of Object.values(m))
+      counts[v] = (counts[v] || 0) + 1;
+
+  document.querySelectorAll(".edit-dst").forEach(inp => {
+    if (inp.value.length === 1 && (counts[inp.value] || 0) > 1)
+      inp.classList.add("invalid");
+    else
+      inp.classList.remove("invalid");
+  });
+}
+
+applyBtn.onclick = () => {
+  const result = validate(draftMaps);
+  if (!result.ok) return toast("⚠️ " + result.msg);
+  currentMaps = deepCopy(draftMaps);
+  rebuildActive();
+  rebuildMappingTable();
+  toast("💾 Οι αντιστοιχίσεις εφαρμόστηκαν");
+};
+
+document.getElementById("btn-reset-maps").onclick = () => {
+  draftMaps = deepCopy(DEFAULT_CATEGORIES);
+  buildEditorUI();
+  toast("↺ Επαναφορά προεπιλογών");
+};
+
+document.getElementById("btn-cancel-maps").onclick = () => {
+  draftMaps = deepCopy(currentMaps);
+  buildEditorUI();
+  toast("↩️ Αλλαγές ακυρώθηκαν");
+};
+
+// ─── 7. PYTHON TAB ───
+function escapeHtml(s) {
+  return s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+}
+
+function renderPythonCode() {
+  const raw = document.getElementById("python-source").textContent.trim();
+  document.getElementById("python-code").innerHTML = escapeHtml(raw);
+  document.getElementById("python-line-count").textContent =
+    raw.split("\n").length + " γραμμές";
+}
+
+document.getElementById("btn-copy-python").onclick = async () => {
+  const raw = document.getElementById("python-source").textContent.trim();
+  try {
+    await navigator.clipboard.writeText(raw);
+    toast("📋 Ο κώδικας Python αντιγράφηκε");
+  } catch {
+    const t = document.createElement("textarea");
+    t.value = raw; document.body.appendChild(t);
+    t.select(); document.execCommand("copy");
+    document.body.removeChild(t);
+    toast("📋 Ο κώδικας Python αντιγράφηκε");
+  }
+};
+
+// ─── 8. ΑΡΧΙΚΟΠΟΙΗΣΗ ───
+renderPythonCode();
+draftMaps = deepCopy(currentMaps);
+buildEditorUI();
+rebuildMappingTable();
+inputEl.value = "καλημέρα κόσμε — ΆΈΉΊΌΎΏ ϊϋΐΰ Hello World 123!";
+updateCounter();
+outputEl.value = encrypt(inputEl.value);
+</script>
+</body>
+</html>
